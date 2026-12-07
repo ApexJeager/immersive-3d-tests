@@ -303,9 +303,10 @@ body[data-cursor="off"] .cursor{display:none}
 .depth-copy .hl em,.ink.dark .ink-tag em{color:inherit}
 .depth-hint{position:absolute;z-index:5;left:0;right:0;bottom:22px;text-align:center;color:rgba(255,255,255,.75)}
 .hotspot{position:absolute;z-index:5;left:var(--x,50%);top:var(--y,50%);display:flex;align-items:center;gap:10px;color:#fff;font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;transform:translate(-11px,-11px)}
-.hotspot i{width:22px;height:22px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 rgba(var(--accent-rgb),.6);animation:pulse 2s infinite}
+.hotspot i{position:relative;width:22px;height:22px;border-radius:50%;background:var(--accent)}
+.hotspot i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--accent);animation:pulse 2s var(--out) infinite}
 .hotspot span{padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.45);backdrop-filter:blur(6px)}
-@keyframes pulse{70%{box-shadow:0 0 0 18px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes pulse{from{transform:scale(1);opacity:.6}to{transform:scale(2.6);opacity:0}}   /* transform + opacity only: no repaint */
 
 /* ---------- WALK: film as a walk-through (breadcrumb, exit pill, room titles, progress) ---------- */
 .walk-crumb{position:absolute;left:clamp(20px,4vw,56px);top:74px;z-index:3;font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:#fff;opacity:.85}
@@ -407,9 +408,10 @@ body[data-cursor="off"] .cursor{display:none}
   .callout{display:none}
   .bento,.bento.filtered{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:160px}
   .depth-word,.depth-mirror{font-size:23vw}
-  .depth-word{top:var(--wt-m,24%)}
+  .depth-word{top:var(--wt-m,28%)}
   .depth-mirror{top:var(--mt-m,64%)}
   .depth-copy{right:20px;bottom:64px}
+  .hotspot{top:var(--y-m,46%)}   /* above the hero copy on short phones */
   .walk-crumb{top:64px}.walk-exit{top:auto;bottom:22px;right:20px}
   .portal-screen{width:var(--w-m,78%)}
   .bp{--sl:10vw;flex-basis:94vw}
@@ -422,7 +424,7 @@ body[data-cursor="off"] .cursor{display:none}
   .ink-bar span:last-child{display:none}
 }
 @media (max-width:1560px){.chapters{display:none}}   /* below this the side index overlaps content */
-@media (pointer:coarse){.grain{display:none}.depth-mirror{filter:blur(.6px)}}   /* animated full-screen noise and SVG ripple cost phones 30+ fps (iPhone test) */
+@media (pointer:coarse){.grain{display:none}.depth-mirror{filter:none;mix-blend-mode:normal;opacity:calc(var(--wo,1) * .16)}}   /* full-screen noise, SVG ripple and blended filtered text cost phones 30+ fps (iPhone and Android tests) */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
   .grain{display:none}
@@ -839,6 +841,8 @@ if (dSec){
   $('#depthFg').innerHTML = D.fg ? img(D.fg, SITE.brand) : asImg(sceneryFg());
   $$('.depth-word,.depth-mirror', dSec).forEach(e => e.textContent = D.word || SITE.brand);
   if (D.mirror === false) $('.depth-mirror', dSec).remove();
+  const fitWord = () => { const w = $('.depth-word', dSec), ws = $$('.depth-word,.depth-mirror', dSec); ws.forEach(e => e.style.fontSize = ''); const r = document.createRange(); r.selectNodeContents(w); const k = innerWidth * .94 / r.getBoundingClientRect().width; if (k < 1){ const fs = parseFloat(getComputedStyle(w).fontSize) * k + 'px'; ws.forEach(e => e.style.fontSize = fs); } };
+  fitWord(); addEventListener('resize', fitWord); document.fonts && document.fonts.ready.then(fitWord);   // the word must read whole, never cut
 }
 const pSec = $('#portal'), P = SITE.portal || {};
 if (pSec){
@@ -952,6 +956,7 @@ function rangeAlpha(p, a, b){ const e = .05; return clamp(Math.min((p - a) / e, 
 /* ---- scroll-linked loop ---- */
 const secP = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
 const near = el => { const r = el.getBoundingClientRect(); return r.bottom > -innerHeight * .5 && r.top < innerHeight * 1.5; };   // skip work for sections far off screen
+const setv = (el, k, v) => { const c = el._v || (el._v = {}); if (c[k] !== v){ c[k] = v; el.style.setProperty(k, v); } };   // write a style only when it changed
 const exL = $$('.ex-layer'), railSec = $('#rail'), macroSec = $('#macro'), revealW = $$('.reveal-text .w'), prog = $('#progress');
 let exP = 0, railP = 0, macP = 0, dP = 0, pP = 0, bP = 0, inkP = 0, lastY = scrollY, vel = 0;
 function frame(){
@@ -960,7 +965,7 @@ function frame(){
   films.forEach(f => {
     const r = f.sec.getBoundingClientRect(); if (r.bottom < -innerHeight || r.top > innerHeight * 2) return;
     f.p = secP(f.sec); f.sp += (f.p - f.sp) * LERP; if (Math.abs(f.p - f.sp) < .0005) f.sp = f.p;
-    drawFilm(f); f.sec.style.setProperty('--fp', f.sp.toFixed(4));
+    drawFilm(f); setv(f.sec, '--fp', f.sp.toFixed(3));
     f.caps.forEach(c => { const [a, b] = c.dataset.range.split(',').map(Number), o = rangeAlpha(f.sp, a, b); c.style.opacity = o.toFixed(3); c.style.transform = `translateY(${((1 - o) * 24).toFixed(1)}px)`; c.style.setProperty('--k', o.toFixed(3)); });
   });
   if (exL.length && near($('#explode'))){
@@ -989,26 +994,26 @@ function frame(){
   }
   if (dSec && near(dSec)){
     dP += (secP(dSec) - dP) * LERP; const e = ease(dP);
-    $('#depthBg').style.setProperty('--ls', (1 + e * .05).toFixed(4)); $('#depthFg').style.setProperty('--ls', (1 + e * .2).toFixed(4));
-    dSec.style.setProperty('--wy', (-e * 14).toFixed(2) + 'vh'); dSec.style.setProperty('--wo', (1 - clamp((dP - .35) / .4)).toFixed(3));
+    setv($('#depthBg'), '--ls', (1 + e * .05).toFixed(4)); setv($('#depthFg'), '--ls', (1 + e * .2).toFixed(4));
+    setv(dSec, '--wy', (-e * 14).toFixed(2) + 'vh'); setv(dSec, '--wo', (1 - clamp((dP - .35) / .4)).toFixed(3));
   }
   if (pSec && near(pSec)){
     pP += (secP(pSec) - pP) * LERP; const e = ease(clamp(pP * 1.2)), scn = $('#portalScene'), sc = $('.portal-screen', pSec);
     const sw = sc.offsetWidth, sh = sc.offsetHeight, sx = sc.offsetLeft, sy = sc.offsetTop, k = Math.max(innerWidth / sw, innerHeight / sh) * 1.02, s = Math.pow(k, e);
     scn.style.setProperty('--ox', sx + 'px'); scn.style.setProperty('--oy', sy + 'px');   // offsets ignore transforms, so the maths holds while it zooms
     scn.style.transform = `translate(${((innerWidth / 2 - scn.offsetLeft - sx) * e).toFixed(1)}px,${((innerHeight / 2 - scn.offsetTop - sy) * e).toFixed(1)}px) scale(${s.toFixed(4)})`;
-    pSec.style.setProperty('--bz', (1 - clamp(e * 1.4)).toFixed(3));
+    setv(pSec, '--bz', (1 - clamp(e * 1.4)).toFixed(3));
   }
   if (bTrack && near($('#board'))){
     bP += (secP($('#board')) - bP) * LERP;
     bTrack.style.transform = `translateX(${(-bP * Math.max(0, bTrack.scrollWidth - innerWidth)).toFixed(1)}px)`;
   }
   if (iSec && near(iSec)){
-    inkP += (secP(iSec) - inkP) * LERP; const p = inkP, n = inkLines.length, v = (k, a, b) => iSec.style.setProperty(k, clamp((p - a) / b).toFixed(3));
+    inkP += (secP(iSec) - inkP) * LERP; const p = inkP, n = inkLines.length, v = (k, a, b) => setv(iSec, k, clamp((p - a) / b).toFixed(3));
     inkLines.forEach((l, i) => { const o = (1 - clamp((p - .04 - i / n * .22) / .12)).toFixed(3); if (l._o !== o){ l._o = o; l.style.strokeDashoffset = o; } });   // write only what changed
-    iSec.style.setProperty('--io', (1 - clamp(p / .06)).toFixed(3));
+    setv(iSec, '--io', (1 - clamp(p / .06)).toFixed(3));
     v('--sk', .04, .3); v('--pa', .28, .22); v('--g', .48, .14); v('--gf', .58, .08); v('--seal', .64, .05); v('--n', .68, .1);
-    iSec.style.setProperty('--sko', (1 - clamp((p - .45) / .2) * .78).toFixed(3));   // timeline ends at .78: the rest is a hold
+    setv(iSec, '--sko', (1 - clamp((p - .45) / .2) * .78).toFixed(3));   // timeline ends at .78: the rest is a hold
   }
   if (mq){ const k = clamp(vel * -.25, -12, 12).toFixed(1); if (k !== mq._k){ mq._k = k; mq.style.setProperty('--mskew', k + 'deg'); } }
   requestAnimationFrame(frame);
@@ -1033,10 +1038,10 @@ if (touch) touch.addEventListener('pointermove', () => disp = Math.min(60, disp 
     gp.style.setProperty('--px', (dx * 26).toFixed(1) + 'px'); gp.style.setProperty('--py', (dy * 18).toFixed(1) + 'px');
     gw.style.setProperty('--wx', (dx * -40).toFixed(1) + 'px'); gw.style.setProperty('--wy', (dy * -14).toFixed(1) + 'px');
   }
-  if (dSec && !REDUCE){
+  if (dSec && FINE && !REDUCE){                    // phones have no pointer: no parallax work
     const dx = m.cx / innerWidth - .5, dy = m.cy / innerHeight - .5;
-    $('#depthBg').style.setProperty('--lx', (dx * -10).toFixed(1) + 'px'); $('#depthFg').style.setProperty('--lx', (dx * -34).toFixed(1) + 'px');
-    $('#depthFg').style.setProperty('--ly', (dy * -12).toFixed(1) + 'px'); dSec.style.setProperty('--wx', (dx * -20).toFixed(1) + 'px');
+    setv($('#depthBg'), '--lx', (dx * -10).toFixed(1) + 'px'); setv($('#depthFg'), '--lx', (dx * -34).toFixed(1) + 'px');
+    setv($('#depthFg'), '--ly', (dy * -12).toFixed(1) + 'px'); setv(dSec, '--wx', (dx * -20).toFixed(1) + 'px');
   }
   if (map){ disp *= .92; map.setAttribute('scale', disp.toFixed(1)); }
   if (om && !REDUCE){ om.style.setProperty('--rx', ((m.cy / innerHeight - .5) * -12).toFixed(2) + 'deg'); om.style.setProperty('--ry', ((m.cx / innerWidth - .5) * 16).toFixed(2) + 'deg'); }
