@@ -290,11 +290,11 @@ body[data-cursor="off"] .cursor{display:none}
 /* ---------- DEPTH hero: plate, giant word, cutout in front, word mirrored in water ---------- */
 .depth{position:relative;height:170svh}
 .depth-sticky{position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate}
-.depth-l{position:absolute;inset:-3%;transform:translate3d(var(--lx,0),var(--ly,0),0) scale(var(--ls,1));transform-origin:50% 70%}
+.depth-l{position:absolute;inset:-3%;transform:translate3d(var(--lx,0),var(--ly,0),0) scale(var(--ls,1));transform-origin:50% 70%;will-change:transform}   /* own layer: the zoom reuses the bitmap instead of redrawing the vector art each frame (Android test) */
 .depth-l>img,.depth-l>svg{width:100%;height:100%;object-fit:cover}
 .depth-bg{z-index:0}.depth-fg{z-index:2}
 .depth-word,.depth-mirror{position:absolute;left:0;right:0;text-align:center;white-space:nowrap;font-size:clamp(4.5rem,19vw,22rem);color:var(--dw,#fff)}
-.depth-word{z-index:1;top:var(--wt,12%);transform:translate3d(var(--wx,0),var(--wy,0),0);opacity:var(--wo,1);text-shadow:0 12px 60px rgba(0,0,0,.25)}
+.depth-word{z-index:1;top:var(--wt,12%);transform:translate3d(var(--wx,0),var(--wy,0),0);opacity:var(--wo,1);text-shadow:0 12px 60px rgba(0,0,0,.25);will-change:transform,opacity}
 .depth-mirror{z-index:3;top:var(--mt,70%);transform:scaleY(-1) translateX(var(--wx,0));opacity:calc(var(--wo,1) * .34);mix-blend-mode:overlay;filter:url(#ripple) blur(.6px);-webkit-mask-image:linear-gradient(to top,#000,transparent 80%);mask-image:linear-gradient(to top,#000,transparent 80%);pointer-events:none}
 .depth-shade{position:absolute;inset:0;z-index:4;background:linear-gradient(to top,rgba(0,0,0,.55),transparent 38%);pointer-events:none}
 .depth-copy{position:absolute;z-index:5;left:clamp(20px,5vw,72px);bottom:clamp(28px,8vh,84px);max-width:min(400px,80vw);color:#fff}
